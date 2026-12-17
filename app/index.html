@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ReelScribe</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🎞️%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<header>
+  <div>
+    <h1>ReelScribe</h1>
+    <p id="untertitel" data-t="subtitle"></p>
+  </div>
+  <div class="kopf-knoepfe">
+    <button id="jetzt" type="button" data-t="runNow"></button>
+    <button id="abmelden" type="button" data-t="logout" hidden></button>
+  </div>
+</header>
+
+<section id="anmeldung" hidden aria-labelledby="anmeldung-titel">
+  <h2 id="anmeldung-titel" data-t="loginTitle"></h2>
+  <form id="anmelde-form">
+    <label class="feld">
+      <span data-t="password"></span>
+      <input id="passwort" type="password" autocomplete="current-password" required>
+    </label>
+    <button type="submit" data-t="login"></button>
+  </form>
+  <p id="anmelde-meldung" class="meldung fehler" aria-live="polite"></p>
+</section>
+
+<div id="inhalt" hidden>
+<section id="status" aria-live="polite"></section>
+<section id="sammlungen" aria-labelledby="sammlungen-titel">
+  <h2 id="sammlungen-titel" data-t="collections"></h2>
+  <form id="neu-sammlung">
+    <label class="feld breit">
+      <span data-t="linkLabel"></span>
+      <input id="neu-link" type="url" required placeholder="https://www.instagram.com/NAME/saved/tech/1234567890/" autocomplete="off">
+    </label>
+    <label class="haken"><input id="neu-ueberwachen" type="checkbox" checked> <span data-t="watchDaily"></span></label>
+    <button type="submit" data-t="add"></button>
+  </form>
+  <p class="hinweis" data-t="addHint"></p>
+  <p id="neu-meldung" class="meldung" aria-live="polite"></p>
+  <ul id="sammlung-liste"></ul>
+</section>
+<nav>
+  <label class="feld suchfeld">
+    <span data-t="search"></span>
+    <input id="suche" type="search" autocomplete="off">
+  </label>
+  <label class="feld">
+    <span data-t="collection"></span>
+    <select id="filter-sammlung"></select>
+  </label>
+  <div id="filter" role="tablist"></div>
+  <button id="auftrag" type="button"></button>
+</nav>
+<dialog id="manuell" aria-labelledby="manuell-titel">
+  <h2 id="manuell-titel" data-t="copyYourself"></h2>
+  <p data-t="copyYourselfText"></p>
+  <label class="notizfeld"><span data-t="text"></span><textarea id="manuell-text" rows="12" readonly></textarea></label>
+  <form method="dialog"><button type="submit" data-t="close"></button></form>
+</dialog>
+<main id="liste"></main>
+</div>
+
+<template id="karte">
+  <article class="eintrag">
+    <div class="kopf">
+      <a class="autor" target="_blank" rel="noopener noreferrer"></a>
+      <span class="datum"></span>
+      <span class="sprache"></span>
+      <span class="tstatus"></span>
+    </div>
+    <p class="caption"></p>
+    <details class="bdetails"><summary></summary><p class="bildtext"></p></details>
+    <details class="tdetails"><summary></summary><p class="transkript"></p></details>
+    <p class="fehler"></p>
+    <label class="notizfeld"><span class="notizlabel"></span>
+      <textarea class="notiz" rows="1" maxlength="2000"></textarea>
+    </label>
+    <div class="aktionen">
+      <div class="stati" role="group"></div>
+      <button type="button" class="kopieren"></button>
+      <button type="button" class="nochmal"></button>
+    </div>
+  </article>
+</template>
+<script src="/app.js"></script>
+</body>
+</html>

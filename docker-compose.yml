@@ -1,0 +1,23 @@
+bestbirchwood# ReelScribe – start with:  docker compose up -d   then open http://localhost:8140
+services:
+  reelscribe:
+    image: ghcr.io/bestbirchwood/reelscribe:latest   # bestbirchwood = the account that publishes the image
+    # build: .                                  # or build it yourself (20–40 minutes on a Raspberry Pi)
+    container_name: reelscribe
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "127.0.0.1:8140:8080"                   # only this computer. For your home network see README → "Use it from other devices"
+    volumes:
+      - reelscribe-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp:size=700m,mode=1777
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 2g
+    logging:
+      options: { max-size: "10m", max-file: "2" }
+
+volumes:
+  reelscribe-data:
