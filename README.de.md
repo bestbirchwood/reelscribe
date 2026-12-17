@@ -14,6 +14,7 @@ Du speicherst Reels auf Instagram, weil sie ein nützliches Tool, einen Trick od
 - Liest eingeblendeten Text mit [Tesseract](https://github.com/tesseract-ocr/tesseract). So landen auch stumme „5 Tools, die du kennen musst“-Listen im Text. Karussell-Bilder werden ebenfalls gelesen.
 - Du kannst alles durchsuchen, Reels als Merken, Umgesetzt oder Verworfen markieren und Notizen anlegen.
 - Kopiert alle gemerkten Reels als fertigen Auftrag für deinen KI-Assistenten.
+- Claude und andere Agenten können deine Reels über MCP oder eine REST-Schnittstelle direkt durchsuchen und lesen.
 - Speichert jedes Reel nur einmal. Liegt ein Reel in zwei Sammlungen, gehört es zu beiden und wird nie doppelt geladen.
 - Löscht Videos direkt nach dem Auslesen. Nur der Text bleibt.
 
@@ -85,7 +86,9 @@ Die Oberfläche richtet sich nach der Sprache deines Browsers (Deutsch oder Engl
 
 ReelScribe bringt einen [MCP](https://modelcontextprotocol.io)-Server und eine kleine REST-Schnittstelle mit. Claude oder ein anderer Agent kann damit deine Reels durchsuchen und Transkripte direkt lesen. Werkzeuge: `search_reels`, `list_reels`, `get_reel`, `list_collections` und, nur wenn du es erlaubst, `update_reel`.
 
-**Claude Desktop oder Claude Code über SSH**, ohne Token und ohne offenen Port. In der Konfiguration von Claude Desktop (Einstellungen → Entwickler → Konfiguration bearbeiten):
+Danach fragst du einfach: *„Welche Reels in meiner Tech-Sammlung handeln von Claude Skills?“* Claude durchsucht Transkripte, Bildschirmtext und Bildunterschriften und antwortet mit Links zu den passenden Reels.
+
+**Claude Desktop oder Claude Code über SSH**, ohne Token und ohne offenen Port. In der Konfiguration von Claude Desktop (Einstellungen → Entwickler → Konfiguration bearbeiten) `mcpServers` ergänzen. Stehen dort schon andere Einstellungen, kommt `"mcpServers"` als weiterer Eintrag der obersten Ebene mit einem Komma davor hinein, nicht als zweiter `{ }`-Block:
 
 ```json
 {
@@ -98,7 +101,7 @@ ReelScribe bringt einen [MCP](https://modelcontextprotocol.io)-Server und eine k
 }
 ```
 
-SSH braucht dafür eine Anmeldung per Schlüssel, weil Claude kein Passwort eintippen kann. Für Claude Code:
+SSH braucht dafür eine Anmeldung per Schlüssel, weil Claude kein Passwort eintippen kann. Einmal `ssh-copy-id pi@raspberrypi.local` ausführen und prüfen, dass `ssh pi@raspberrypi.local echo ok` ohne Passwortabfrage `ok` ausgibt. Danach Claude Desktop ganz beenden und neu öffnen. Für Claude Code:
 
 ```bash
 claude mcp add reelscribe -- ssh pi@raspberrypi.local docker exec -i reelscribe python3 reelscribe.py --mcp
@@ -107,6 +110,10 @@ claude mcp add reelscribe -- ssh pi@raspberrypi.local docker exec -i reelscribe 
 **Über HTTP:** In `.env` einen Token setzen, `RS_API_TOKEN=$(openssl rand -hex 24)`, neu starten und dann `http://localhost:8140/mcp` mit der Kopfzeile `Authorization: Bearer DEIN_TOKEN` verwenden. Die REST-Endpunkte stehen in der [englischen Anleitung](README.md#use-it-from-claude-and-other-agents).
 
 Die Schnittstelle ist nur lesend, solange du nicht `RS_API_WRITE=true` setzt. Alles, was Agenten bekommen, ist als Inhalt aus fremden Videos markiert. Ein Transkript kann trotzdem Text enthalten, der KI-Werkzeuge manipulieren soll. Gib einem Agenten, der deine Reels liest, deshalb keine Rechte, die er nicht braucht.
+
+## Dashboards
+
+`/api/summary` liefert die Zahl neuer Reels, der für später gemerkten, die Warteschlange und die Zeit des letzten Laufs. Mit gesetztem Passwort nimmst du stattdessen `/api/v1/summary` mit deinem `RS_API_TOKEN` (in Homepage: `headers: { Authorization: Bearer DEIN_TOKEN }`). Ein Beispiel für [Homepage](https://gethomepage.dev) steht in der [englischen Anleitung](README.md#dashboards).
 
 ## Ohne Docker
 

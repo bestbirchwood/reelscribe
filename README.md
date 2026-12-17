@@ -105,7 +105,9 @@ The web interface follows your browser language (English or German).
 
 ReelScribe has an [MCP](https://modelcontextprotocol.io) server and a small REST API, so Claude or any other agent can search your reels and read transcripts directly. Agents get five tools: `search_reels`, `list_reels`, `get_reel`, `list_collections` and, only if you allow it, `update_reel`.
 
-**Claude Desktop or Claude Code on the same machine as ReelScribe, or via SSH.** This needs no token and no open port. Add this to the Claude Desktop config (Settings → Developer → Edit Config):
+Then you can simply ask: *"Which reels in my Tech collection are about Claude skills?"* Claude searches transcripts, on-screen text and captions, and answers with links to the matching reels.
+
+**Claude Desktop or Claude Code on the same machine as ReelScribe, or via SSH.** This needs no token and no open port. Add `mcpServers` to the Claude Desktop config (Settings → Developer → Edit Config). If the file already contains other settings, add `"mcpServers"` as one more top-level key with a comma before it, not as a second `{ }` block:
 
 ```json
 {
@@ -118,7 +120,7 @@ ReelScribe has an [MCP](https://modelcontextprotocol.io) server and a small REST
 }
 ```
 
-On the machine running Docker itself, use `"command": "docker"` with `"args": ["exec", "-i", "reelscribe", "python3", "reelscribe.py", "--mcp"]`. SSH needs key-based login, because Claude cannot type a password.
+On the machine running Docker itself, use `"command": "docker"` with `"args": ["exec", "-i", "reelscribe", "python3", "reelscribe.py", "--mcp"]`. SSH needs key-based login, because Claude cannot type a password. Run `ssh-copy-id pi@raspberrypi.local` once and check that `ssh pi@raspberrypi.local echo ok` prints `ok` without asking for a password. Then quit Claude Desktop completely and open it again.
 
 For Claude Code:
 
