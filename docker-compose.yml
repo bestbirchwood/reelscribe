@@ -1,4 +1,4 @@
-bestbirchwood# ReelScribe – start with:  docker compose up -d   then open http://localhost:8140
+# ReelScribe – start with:  docker compose up -d   then open http://localhost:8140
 services:
   reelscribe:
     image: ghcr.io/bestbirchwood/reelscribe:latest   # bestbirchwood = the account that publishes the image
