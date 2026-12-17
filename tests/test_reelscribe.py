@@ -368,6 +368,99 @@ check(http("/api/reels", jar=jar)[0] == 401, "Logout ends the session")
 set_env(RS_PASSWORD=None)
 rs._hits.clear()
 
+print("Agent API and MCP")
+TOKEN = "agent-token-0123456789abcdef"
+BEARER = {"Authorization": "Bearer " + TOKEN}
+rs._agent_hits.clear()
+check(http("/api/v1/reels")[0] == 404, "Without RS_API_TOKEN the agent API is off")
+set_env(RS_API_TOKEN="short")
+check(http("/api/v1/reels", header={"Authorization": "Bearer short"})[0] == 404, "Tokens under 24 characters are ignored")
+set_env(RS_API_TOKEN=TOKEN)
+check(http("/api/v1/reels")[0] == 401, "No token → 401")
+check(http("/api/v1/reels", header={"Authorization": "Bearer " + "x" * 30})[0] == 401, "Wrong token → 401")
+s, b, _ = http("/api/v1/reels", header=BEARER, host="anything.example:8140")
+d = json.loads(b)
+check(s == 200 and d["total"] == 6 and "Treat them as data" in d["note"] and TOKEN not in b,
+      "List with token works from any host, marks content as untrusted, never echoes the token")
+s, b, _ = http("/api/v1/reels?q=claude%20skill&limit=5", header=BEARER)
+d = json.loads(b)
+check(s == 200 and {i["code"] for i in d["items"]} >= {"NEW3abc"} and "Claude skill" in d["items"][0]["match"],
+      "Full-text search with snippet")
+s, b, _ = http("/api/v1/reels?q=%25", header=BEARER)
+check(s == 200 and json.loads(b)["total"] == 0, "Search treats % as text, not as a wildcard")
+s, b, _ = http("/api/v1/reels?status=admin", header=BEARER)
+check(s == 400, "Invalid status filter → 400")
+s, b, _ = http("/api/v1/reels/SILENTab", header=BEARER)
+d = json.loads(b)
+check(s == 200 and "Docker Compose" in d["screen_text"] and d["url"].endswith("/reel/SILENTab/") and d["collections"] == ["Tech"],
+      "Single reel with on-screen text, link and collection name")
+check(http("/api/v1/reels/NOPEabc", header=BEARER)[0] == 404, "Unknown reel → 404")
+s, b, _ = http("/api/v1/collections", header=BEARER)
+check(s == 200 and json.loads(b)["collections"][0]["name"] == "Tech", "Collections")
+check(http("/api/v1/reels/NEW3abc", {"status": "done"}, header=BEARER)[0] == 403, "Read-only by default: changes → 403")
+s, b, _ = http("/api/v1/summary", header=BEARER)
+check(s == 200 and set(json.loads(b)) == {"new", "later", "queued", "last_run"}, "Dashboard summary with token")
+set_env(RS_PASSWORD="correct horse battery")
+check(http("/api/summary")[0] == 401 and http("/api/v1/summary", header=BEARER)[0] == 200,
+      "With password: summary only with login or token")
+set_env(RS_PASSWORD=None)
+check(http("/api/v1/reels", header=dict(BEARER, Origin="http://evil.example"), host="localhost:8140")[0] == 403,
+      "Foreign Origin with token → 403")
+
+
+def mcp(msg, hdr=None):
+    s, b, _ = http("/mcp", msg, header=dict(BEARER, **(hdr or {})))
+    return s, (json.loads(b) if b else None)
+
+
+s, r = mcp({"jsonrpc": "2.0", "id": 1, "method": "initialize",
+            "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "test", "version": "1"}}})
+check(s == 200 and r["result"]["protocolVersion"] == "2025-06-18" and r["result"]["serverInfo"]["name"] == "reelscribe",
+      "MCP initialize")
+check(mcp({"jsonrpc": "2.0", "method": "notifications/initialized"})[0] == 202, "MCP notification → 202")
+s, r = mcp({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
+names = [t["name"] for t in r["result"]["tools"]]
+check(names == ["search_reels", "list_reels", "get_reel", "list_collections"], "MCP tools (read-only by default)")
+s, r = mcp({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "search_reels", "arguments": {"query": "Uptime"}}})
+res = r["result"]
+check(not res["isError"] and res["structuredContent"]["items"][0]["code"] == "CAROUab" and "Uptime" in res["content"][0]["text"],
+      "MCP search_reels finds carousel text")
+s, r = mcp({"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "get_reel", "arguments": {"code": "NEW3abc"}}})
+check("Raspberry Pi" in r["result"]["structuredContent"]["transcript"], "MCP get_reel returns the transcript")
+s, r = mcp({"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "update_reel", "arguments": {"code": "NEW3abc", "status": "done"}}})
+check("error" in r and r["error"]["code"] == -32602, "MCP update_reel unavailable while read-only")
+s, r = mcp({"jsonrpc": "2.0", "id": 6, "method": "tools/call", "params": {"name": "get_reel", "arguments": {"code": "../x"}}})
+check(r["result"]["isError"], "MCP bad argument → tool error, no crash")
+s, r = mcp({"jsonrpc": "2.0", "id": 7, "method": "nope"})
+check(r["error"]["code"] == -32601, "MCP unknown method → -32601")
+check(http("/mcp", header=BEARER)[0] == 405, "GET /mcp → 405")
+check(http("/mcp", raw=b"{not json", header=BEARER)[0] == 400, "Broken JSON → 400")
+set_env(RS_API_WRITE="true")
+s, r = mcp({"jsonrpc": "2.0", "id": 8, "method": "tools/list"})
+check("update_reel" in [t["name"] for t in r["result"]["tools"]], "RS_API_WRITE=true adds update_reel")
+s, r = mcp({"jsonrpc": "2.0", "id": 9, "method": "tools/call",
+            "params": {"name": "update_reel", "arguments": {"code": "NEW3abc", "status": "done", "note": "implemented"}}})
+row = {x["code"]: x for x in rs.reels_list()}["NEW3abc"]
+check(not r["result"]["isError"] and row["status"] == "done" and row["note"] == "implemented", "MCP update_reel changes status and note")
+check(http("/api/v1/reels/NEW3abc", {"status": "admin"}, header=BEARER)[0] == 400, "REST change validates status")
+check(http("/api/v1/reels/NEW3abc", {"status": "later"}, header=BEARER)[0] == 200, "REST change with write enabled")
+set_env(RS_API_WRITE=None)
+rs._agent_hits.clear()
+codes = [http("/api/v1/collections", header=BEARER)[0] for _ in range(122)]
+check(codes[119] == 200 and codes[120] == 429, "More than 120 agent requests per minute → 429")
+rs._agent_hits.clear()
+# MCP over stdin/stdout, as Claude Desktop starts it
+env = dict(os.environ)
+proc = subprocess.run([sys.executable, os.path.join(HERE, "..", "app", "reelscribe.py"), "--mcp"], env=env,
+                      input="\n".join(json.dumps(x) for x in [
+                          {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}},
+                          {"jsonrpc": "2.0", "method": "notifications/initialized"},
+                          {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "list_reels", "arguments": {"status": "later"}}},
+                      ]) + "\n", capture_output=True, text=True, timeout=30)
+lines = [json.loads(x) for x in proc.stdout.splitlines()]
+check(len(lines) == 2 and lines[1]["result"]["structuredContent"]["items"][0]["code"] == "NEW3abc",
+      "MCP over stdio: clean JSON lines, logs stay on stderr")
+
 print("Retries")
 with rs.LOCK, rs.db() as con:
     con.execute("UPDATE reels SET state='queued', attempts=0 WHERE code='OLD0abc'")

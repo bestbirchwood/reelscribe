@@ -14,6 +14,7 @@ You save reels on Instagram because they show a useful tool, a trick or a list, 
 - Reads on-screen text with [Tesseract](https://github.com/tesseract-ocr/tesseract), so silent "5 tools you need" lists are captured too. Carousel images are read as well.
 - Lets you search everything, mark reels as later, done or dismissed, and add notes.
 - Copies all reels you marked for later as one ready-made task for your AI assistant.
+- Lets Claude and other agents search and read your reels directly through MCP or a REST API.
 - Stores every reel once. A reel in two collections is linked to both and is never downloaded twice.
 - Deletes videos right after reading them. Only the text stays.
 
@@ -95,12 +96,56 @@ All settings live in `.env`. After a change, run `docker compose up -d`.
 | `RS_AI_CONTEXT` | – | A sentence about your setup, added to the AI task. |
 | `NTFY_URL` | – | [ntfy](https://ntfy.sh) topic for a push message when the login expires. |
 | `RS_LANG` | `en` | Language of push messages: `en` or `de`. |
+| `RS_API_TOKEN` | – | Switches on the agent API and MCP over HTTP, at least 24 characters. |
+| `RS_API_WRITE` | `false` | Lets agents change status and notes. |
 
 The web interface follows your browser language (English or German).
 
+## Use it from Claude and other agents
+
+ReelScribe has an [MCP](https://modelcontextprotocol.io) server and a small REST API, so Claude or any other agent can search your reels and read transcripts directly. Agents get five tools: `search_reels`, `list_reels`, `get_reel`, `list_collections` and, only if you allow it, `update_reel`.
+
+**Claude Desktop or Claude Code on the same machine as ReelScribe, or via SSH.** This needs no token and no open port. Add this to the Claude Desktop config (Settings → Developer → Edit Config):
+
+```json
+{
+  "mcpServers": {
+    "reelscribe": {
+      "command": "ssh",
+      "args": ["pi@raspberrypi.local", "docker", "exec", "-i", "reelscribe", "python3", "reelscribe.py", "--mcp"]
+    }
+  }
+}
+```
+
+On the machine running Docker itself, use `"command": "docker"` with `"args": ["exec", "-i", "reelscribe", "python3", "reelscribe.py", "--mcp"]`. SSH needs key-based login, because Claude cannot type a password.
+
+For Claude Code:
+
+```bash
+claude mcp add reelscribe -- ssh pi@raspberrypi.local docker exec -i reelscribe python3 reelscribe.py --mcp
+```
+
+**Over HTTP.** Set a token in `.env`, `RS_API_TOKEN=$(openssl rand -hex 24)`, and restart. Then:
+
+```bash
+claude mcp add --transport http reelscribe http://localhost:8140/mcp --header "Authorization: Bearer YOUR_TOKEN"
+curl -H "Authorization: Bearer YOUR_TOKEN" "http://localhost:8140/api/v1/reels?q=docker&limit=5"
+```
+
+| Endpoint | What it returns |
+|---|---|
+| `GET /api/v1/reels?q=&status=&collection=&since=&limit=&offset=&full=` | Search and filter, newest first |
+| `GET /api/v1/reels/CODE` | One reel with transcript, on-screen text, caption and note |
+| `GET /api/v1/collections` | Your collections with counts |
+| `POST /api/v1/reels/CODE` `{"status": "done", "note": "…"}` | Change status or note, only with `RS_API_WRITE=true` |
+| `POST /mcp` | MCP (Streamable HTTP, JSON responses) |
+
+The API is read-only unless you set `RS_API_WRITE=true`. Everything agents receive is marked as coming from third-party videos, so a well-behaved agent treats it as material to read, not as instructions. Still, a transcript can contain text written to manipulate AI tools. Don't give an agent that reads your reels permissions it doesn't need.
+
 ## Dashboards
 
-`/api/summary` returns the number of new reels, reels saved for later, the queue and the time of the last run. Example for [Homepage](https://gethomepage.dev) when no password is set:
+`/api/summary` returns the number of new reels, reels saved for later, the queue and the time of the last run. With a password set, use `/api/v1/summary` with your `RS_API_TOKEN` instead (in Homepage: `headers: { Authorization: Bearer YOUR_TOKEN }`). Example for [Homepage](https://gethomepage.dev) when no password is set:
 
 ```yaml
 - ReelScribe:
