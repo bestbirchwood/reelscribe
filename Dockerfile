@@ -1,5 +1,5 @@
 # ReelScribe – one image for x86-64 (PC, Mac with Intel, NAS) and arm64 (Raspberry Pi 4/5, Apple Silicon)
-# whisper.cpp is built with all CPU variants; the fastest one for your processor is picked at runtime.
+# On x86-64 whisper.cpp is built with all CPU variants; the fastest one for your processor is picked at runtime.
 # Speech models are not part of the image – they are downloaded on first start (checksum verified).
 
 FROM debian:bookworm-slim AS build
@@ -9,7 +9,16 @@ RUN apt-get update && apt-get install -y --no-install-recommends build-essential
     && rm -rf /var/lib/apt/lists/*
 RUN git clone --depth 1 --branch ${WHISPER_VERSION} https://github.com/ggml-org/whisper.cpp /src
 WORKDIR /src
-RUN cmake -B build -DBUILD_SHARED_LIBS=ON -DGGML_BACKEND_DL=ON -DGGML_CPU_ALL_VARIANTS=ON -DGGML_NATIVE=OFF \
+# x86-64: all CPU variants (SSE4.2 … AVX-512), the fastest is picked at runtime.
+# arm64: one build for ARMv8.0 with NEON – runs on Raspberry Pi 4 (Cortex-A72) and newer. The ARM variant
+# set needs a newer compiler than Debian bookworm ships, so it is not used here.
+ARG TARGETARCH
+RUN if [ "$TARGETARCH" = "amd64" ]; then \
+        VARIANTS="-DGGML_BACKEND_DL=ON -DGGML_CPU_ALL_VARIANTS=ON"; \
+    else \
+        VARIANTS=""; \
+    fi \
+    && cmake -B build -DBUILD_SHARED_LIBS=ON $VARIANTS -DGGML_NATIVE=OFF \
         -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_SERVER=OFF \
     && cmake --build build -j"$(nproc)" \
     && mkdir -p /opt/whisper && cp -a build/bin/whisper-cli build/bin/*.so* /opt/whisper/
