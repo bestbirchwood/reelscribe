@@ -33,7 +33,7 @@ RUN git clone -q --filter=blob:none --no-checkout --depth 1 --branch ${TESSDATA_
        "8407331d6aa0229dc927685c01a7938fc5a641d1a9524f74838cdac599f0d06e  deu.traineddata" \
        "8280aed0782fe27257a68ea10fe7ef324ca0f8d85bd2fd145d1c2b560bcb66ba  eng.traineddata" | sha256sum -c -
 
-FROM python:3.13-slim
+FROM python:3.15-slim
 LABEL org.opencontainers.image.title="ReelScribe" \
       org.opencontainers.image.description="Your saved Instagram reels as searchable text – transcribed and OCR'd locally" \
       org.opencontainers.image.licenses="MIT"
