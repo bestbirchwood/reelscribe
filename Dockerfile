@@ -37,9 +37,11 @@ FROM python:3.13-slim
 LABEL org.opencontainers.image.title="ReelScribe" \
       org.opencontainers.image.description="Your saved Instagram reels as searchable text – transcribed and OCR'd locally" \
       org.opencontainers.image.licenses="MIT"
+# yt-dlp is pinned in requirements.txt so Dependabot can propose new versions.
+COPY requirements.txt /tmp/requirements.txt
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg tesseract-ocr libgomp1 ca-certificates \
     && rm -rf /var/lib/apt/lists/* \
-    && pip install --no-cache-dir "yt-dlp==2026.12.12"
+    && pip install --no-cache-dir -r /tmp/requirements.txt && rm /tmp/requirements.txt
 COPY --from=build /opt/whisper /opt/whisper
 COPY --from=build /opt/reelscribe /opt/reelscribe
 COPY --from=build /opt/tessdata /opt/tessdata
