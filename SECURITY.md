@@ -12,7 +12,7 @@ Please use GitHub's private vulnerability reporting (Security → Report a vulne
 
 ## Launch checklist
 
-25 points, checked for version 1.1.1. Evidence refers to `app/reelscribe.py`, `docker-compose.yml` and the tests in `tests/test_reelscribe.py` (125 checks).
+25 points, checked for version 1.1.2. Evidence refers to `app/reelscribe.py`, `docker-compose.yml` and the tests in `tests/test_reelscribe.py` (125 checks).
 
 ### Open or accepted points first
 
@@ -20,7 +20,7 @@ Please use GitHub's private vulnerability reporting (Security → Report a vulne
 |---|---|---|---|
 | 21 | Sensitive data protected | ✗ partly | The session cookie lives unencrypted in `.env` / the container environment. Protection relies on file permissions. It is never logged (test “The cookie never appears in the log”) and never returned (test “Status never contains the cookie”). The temporary cookie file for yt-dlp has mode 600 and is deleted after use (tests). Videos are deleted right after reading (test “No videos, frames or WAVs left behind”). |
 | 23 | HTTPS everywhere | ✗ accepted | The web interface speaks HTTP. It is meant for `localhost` or a home network. Behind an HTTPS reverse proxy the session cookie is marked `Secure` (test). All requests to Instagram and Hugging Face use HTTPS. |
-| 25 | Dependencies monitored | ✗ partly | whisper.cpp, tessdata_best and yt-dlp are pinned and models are verified by checksum (`Dockerfile`, `MODELS`). GitHub Actions are referenced by version tag, not by commit SHA. There is no automatic dependency scanner yet; enabling Dependabot for GitHub Actions and Docker is recommended. |
+| 25 | Dependencies monitored | ✓ partly | Dependabot checks GitHub Actions, the Docker base image and yt-dlp (`requirements.txt`) every week and raises alerts for known vulnerabilities (`.github/dependabot.yml`). whisper.cpp and tessdata_best are pinned in the `Dockerfile` and must be updated by hand; models are verified by checksum (`MODELS`). GitHub Actions are referenced by version tag, not by commit SHA. |
 
 ### All points
 
@@ -48,6 +48,6 @@ Please use GitHub's private vulnerability reporting (Security → Report a vulne
 | 22 | Responses contain only what is needed | ✓ | No cookie, no stack traces in responses (only in the container log). |
 | 23 | HTTPS | ✗ | see above |
 | 24 | Security headers | ✓ | Agent requests with a foreign `Origin` are rejected, as the MCP specification requires (test). CSP, `frame-ancestors 'none'`, `X-Frame-Options`, `nosniff`, `Referrer-Policy`, no CORS (test). Host header allow-list against DNS rebinding (test). |
-| 25 | Dependencies and operations | ✗ | see above. Health check in the image, push message when the login expires (test). |
+| 25 | Dependencies and operations | ✓ partly | see above. Health check in the image, push message when the login expires (test). |
 
 Further hardening: video and image URLs are only fetched from `*.cdninstagram.com` and `*.fbcdn.net` (SSRF test). Videos are limited to 150 MB, images to 20 MB, models to 3 GB with SHA1 check (test “Wrong checksum”). The container runs as user 1000 with a read-only file system, all capabilities dropped and `no-new-privileges`.
