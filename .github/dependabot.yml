@@ -11,3 +11,12 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    # We move to new Python versions (3.13 -> 3.14) by hand,
+    # because Dependabot also proposes pre-releases such as 3.15.
+    ignore:
+      - dependency-name: "python"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "weekly"
