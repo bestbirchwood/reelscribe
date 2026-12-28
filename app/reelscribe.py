@@ -34,7 +34,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "1.1.1"
+VERSION = "1.1.2"
 APP = os.path.dirname(os.path.abspath(__file__))
 DATA = os.environ.get("RS_DATA", "/data")
 TMP = os.environ.get("RS_TMP", "/tmp/reelscribe")
